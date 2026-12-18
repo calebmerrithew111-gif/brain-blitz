@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Brain Blitz – Trivia</title>
+<style>
+  :root{
+    --bg:#0f1226; --panel:#1a1f3d; --panel2:#232a52; --text:#eef0ff; --muted:#9aa3d6;
+    --accent:#ff6b8b; --accent2:#5ee1c6; --warn:#ffd166; --bad:#ff5a5a; --good:#4ade80;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:"Segoe UI",system-ui,sans-serif;color:var(--text);
+    background:var(--bg);
+    display:flex;align-items:center;justify-content:center;padding:20px}
+  .card{width:100%;max-width:640px;background:var(--panel);border-radius:22px;padding:28px;box-shadow:0 20px 60px #0008;position:relative;overflow:hidden}
+  h1{margin:0 0 4px;font-size:2.4rem;letter-spacing:1px;color:var(--warn)}
+  .sub{color:var(--muted);margin:0 0 22px}
+  .modes{display:grid;gap:12px}
+  .mode{background:var(--panel2);border:2px solid transparent;border-radius:16px;padding:16px 18px;cursor:pointer;text-align:left;color:var(--text);font:inherit;transition:.15s}
+  .mode:hover{border-color:var(--accent2);transform:translateY(-2px)}
+  .mode b{font-size:1.15rem;display:block}
+  .mode span{color:var(--muted);font-size:.92rem}
+  .cats{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 6px}
+  .chip{background:var(--panel2);color:var(--muted);border:1px solid #3a4380;border-radius:999px;padding:6px 12px;cursor:pointer;font-size:.85rem;user-select:none}
+  .chip.on{background:var(--accent2);color:#08221d;border-color:var(--accent2);font-weight:600}
+  .hud{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+  .stat{background:var(--panel2);border-radius:12px;padding:8px 12px;font-size:.9rem;color:var(--muted)}
+  .stat b{color:var(--text);font-size:1.05rem}
+  .lives{letter-spacing:3px;font-size:1.1rem}
+  .catTag{display:inline-block;background:#ff6b8b22;color:var(--accent);border-radius:8px;padding:3px 10px;font-size:.8rem;font-weight:600;margin-bottom:10px}
+  .question{font-size:1.45rem;line-height:1.35;min-height:80px;margin:0 0 18px}
+  .row{display:flex;gap:10px}
+  input[type=text]{flex:1;font:inherit;font-size:1.15rem;padding:14px 16px;border-radius:14px;border:2px solid #3a4380;background:#0f1330;color:var(--text);outline:none}
+  input[type=text]:focus{border-color:var(--accent2)}
+  button.btn{font:inherit;font-weight:700;border:none;border-radius:14px;padding:12px 18px;cursor:pointer;background:var(--accent);color:#2a0710;transition:.15s}
+  button.btn:hover{filter:brightness(1.1)}
+  button.ghost{background:var(--panel2);color:var(--muted)}
+  .tools{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+  .feedback{min-height:54px;margin-top:16px;padding:12px 14px;border-radius:12px;font-size:1rem;display:none}
+  .feedback.good{display:block;background:#4ade8022;color:var(--good)}
+  .feedback.bad{display:block;background:#ff5a5a22;color:var(--bad)}
+  .feedback.info{display:block;background:#ffd16622;color:var(--warn)}
+  .feedback small{display:block;color:var(--muted);margin-top:4px}
+  .timerbar{height:6px;background:#0f1330;border-radius:99px;overflow:hidden;margin-bottom:16px}
+  .timerbar div{height:100%;background:linear-gradient(90deg,var(--accent2),var(--warn),var(--accent));width:100%;transition:width .2s linear}
+  .big{font-size:3.2rem;font-weight:800;margin:10px 0}
+  .hidden{display:none!important}
+  .shake{animation:shake .35s}
+  @keyframes shake{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
+  .pop{animation:pop .3s}
+  @keyframes pop{50%{transform:scale(1.06)}}
+  .footer{color:var(--muted);font-size:.8rem;margin-top:18px;text-align:center}
+  kbd{background:var(--panel2);border-radius:5px;padding:1px 6px;font-size:.8rem}
+</style>
+</head>
+<body>
+<div class="card" id="card">
+
+  <!-- MENU -->
+  <div id="menu">
+    <h1>Brain Blitz</h1>
+    <p class="sub">Type your answer. Typos are auto-corrected, so just go fast.</p>
+    <div class="modes">
+      <button class="mode" data-mode="infinite"><b>♾️ Infinite Mode</b><span>Endless questions, 3 lives. How long can your streak last?</span></button>
+      <button class="mode" data-mode="timed"><b>⏱️ 60-Second Blitz</b><span>Answer as many as you can before the clock runs out.</span></button>
+      <button class="mode" data-mode="classic"><b>🎯 Classic 15</b><span>15 questions, no lives. Go for a perfect score.</span></button>
+    </div>
+    <div class="cats" id="cats"></div>
+    <p class="footer" id="best"></p>
+  </div>
+
+  <!-- GAME -->
+  <div id="game" class="hidden">
+    <div class="hud">
+      <div class="stat">Score <b id="score">0</b></div>
+      <div class="stat">Streak <b id="streak">0</b></div>
+      <div class="stat" id="extraStat"></div>
+      <button class="btn ghost" id="quit">Quit</button>
+    </div>
+    <div class="timerbar" id="timerWrap"><div id="timer"></div></div>
+    <div class="catTag" id="cat"></div>
+    <p class="question" id="question"></p>
+    <form class="row" id="form" autocomplete="off">
+      <input type="text" id="answer" placeholder="Type your answer…" autocomplete="off" spellcheck="false">
+      <button class="btn" type="submit">Go</button>
+    </form>
+    <div class="tools">
+      <button class="btn ghost" id="hintBtn">💡 Hint (-50)</button>
+      <button class="btn ghost" id="skipBtn">⏭️ Skip</button>
+    </div>
+    <div class="feedback" id="feedback"></div>
+    <p class="footer"><kbd>Enter</kbd> submit · <kbd>Tab</kbd> hint · <kbd>Esc</kbd> skip</p>
+  </div>
+
+  <!-- END -->
+  <div id="end" class="hidden" style="text-align:center">
+    <h1 id="endTitle">Game Over</h1>
+    <div class="big" id="endScore">0</div>
+    <p class="sub" id="endInfo"></p>
+    <div class="row" style="justify-content:center">
+      <button class="btn" id="again">Play Again</button>
+      <button class="btn ghost" id="menuBtn">Menu</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   QUESTION BANK
+   Format: "Question|answer;alias;alias"  grouped by category.
+   The first answer is the one shown when revealing.
+   ========================================================= */
+const BANK = {
+"Geography": `
+What is the capital of France?|Paris
+What is the capital of Japan?|Tokyo
+What is the capital of Australia?|Canberra
+What is the capital of Canada?|Ottawa
+What is the capital of Italy?|Rome
+What is the capital of Spain?|Madrid
+What is the capital of Germany?|Berlin
+What is the capital of Egypt?|Cairo
+What is the capital of Brazil?|Brasilia
+What is the capital of Russia?|Moscow
+What is the capital of South Korea?|Seoul
+What is the capital of Mexico?|Mexico City
+What is the capital of Argentina?|Buenos Aires
+What is the capital of Kenya?|Nairobi
+What is the capital of Thailand?|Bangkok
+What is the capital of Turkey?|Ankara
+What is the capital of Norway?|Oslo
+What is the capital of Sweden?|Stockholm
+What is the capital of Portugal?|Lisbon
+What is the capital of Ireland?|Dublin
+What is the capital of Greece?|Athens
+What is the capital of India?|New Delhi;Delhi
+What is the capital of China?|Beijing;Peking
+What is the capital of Peru?|Lima
+What is the capital of New Zealand?|Wellington
+What is the capital of Poland?|Warsaw
+What is the capital of the Netherlands?|Amsterdam
+What is the capital of Switzerland?|Bern;Berne
+What is the capital of Austria?|Vienna
+What is the capital of Hungary?|Budapest
+What is the capital of Cuba?|Havana
+What is the capital of Vietnam?|Hanoi
+What is the capital of the Philippines?|Manila
+What is the capital of Nigeria?|Abuja
+What is the capital of Colombia?|Bogota
+What is the largest ocean on Earth?|Pacific;Pacific Ocean
+What is the longest river in Africa?|Nile;Nile River
+What is the tallest mountain in the world?|Mount Everest;Everest
+What is the largest desert in Africa?|Sahara;Sahara Desert
+Which continent is Brazil in?|South America
+Which country has the largest population in the world?|India
+Which is the largest country by area?|Russia
+Which US state is known as the Sunshine State?|Florida
+Which US state is the largest by area?|Alaska
+Which US state is made up entirely of islands?|Hawaii
+What river flows through London?|Thames;River Thames
+What river flows through Paris?|Seine;River Seine
+What is the smallest country in the world?|Vatican City;Vatican
+Which country is shaped like a boot?|Italy
+On which continent is Egypt?|Africa
+What is the largest island in the world?|Greenland
+Which sea separates Europe and Africa?|Mediterranean;Mediterranean Sea
+Mount Kilimanjaro is in which country?|Tanzania
+The Great Barrier Reef is off the coast of which country?|Australia
+Which country is home to Machu Picchu?|Peru
+What is the largest lake in Africa?|Lake Victoria;Victoria
+In which country would you find Petra?|Jordan
+Which US city is called the Big Apple?|New York;New York City;NYC
+What is the coldest continent?|Antarctica
+Which country has the most islands?|Sweden
+`,
+"Science": `
+What planet is known as the Red Planet?|Mars
+What is the largest planet in our solar system?|Jupiter
+What planet is closest to the Sun?|Mercury
+Which planet has the most famous rings?|Saturn
+What gas do plants absorb from the air?|Carbon dioxide;CO2
+What gas do humans need to breathe to survive?|Oxygen;O2
+What is the chemical symbol for gold?|Au
+What is the chemical symbol for water?|H2O
+What is the chemical symbol for sodium?|Na
+What is the chemical symbol for iron?|Fe
+What is the hardest natural substance?|Diamond
+What is the boiling point of water in Celsius?|100;one hundred
+What is the freezing point of water in Fahrenheit?|32;thirty two
+How many bones are in the adult human body?|206
+What is the largest organ of the human body?|Skin
+What organ pumps blood through the body?|Heart
+What part of the cell contains DNA?|Nucleus
+What force keeps us on the ground?|Gravity
+What is the closest star to Earth?|Sun;The Sun
+What is the center of an atom called?|Nucleus
+What particle has a negative charge?|Electron
+What particle has a positive charge?|Proton
+What is the most abundant gas in Earth's atmosphere?|Nitrogen
+How many planets are in our solar system?|8;eight
+What is H2O more commonly called?|Water
+Who developed the theory of relativity?|Albert Einstein;Einstein
+Who discovered penicillin?|Alexander Fleming;Fleming
+Who proposed the theory of evolution by natural selection?|Charles Darwin;Darwin
+What is the study of earthquakes called?|Seismology
+What is the study of living things called?|Biology
+What do bees make?|Honey
+What blood type is the universal donor?|O negative;O-;O neg
+What is the speed of light, roughly, in km per second?|300000;300,000;299792
+Which planet is known for its Great Red Spot?|Jupiter
+What is the process plants use to make food from sunlight?|Photosynthesis
+What vitamin do we get from sunlight?|Vitamin D;D
+What metal is liquid at room temperature?|Mercury
+What is the powerhouse of the cell?|Mitochondria;Mitochondrion
+How many chambers does the human heart have?|4;four
+What is the name of our galaxy?|Milky Way;The Milky Way
+What natural satellite orbits Earth?|Moon;The Moon
+What is the chemical symbol for oxygen?|O
+What do you call an animal that eats only plants?|Herbivore
+What do you call an animal that eats only meat?|Carnivore
+What type of energy comes from the Sun?|Solar;Solar energy
+What instrument measures temperature?|Thermometer
+What instrument is used to look at stars?|Telescope
+What is the hottest planet in the solar system?|Venus
+`,
+"Animals": `
+What is the largest mammal in the world?|Blue whale
+What is the fastest land animal?|Cheetah
+What is the tallest animal?|Giraffe
+What animal is known as the King of the Jungle?|Lion
+How many legs does a spider have?|8;eight
+How many legs does an insect have?|6;six
+What is a baby kangaroo called?|Joey
+What is a baby cat called?|Kitten
+What is a baby dog called?|Puppy;Pup
+What is a baby cow called?|Calf
+What is a group of lions called?|Pride
+What is a group of wolves called?|Pack
+What is a group of crows called?|Murder
+What bird is a symbol of peace?|Dove
+What is the largest bird in the world?|Ostrich
+What is the only mammal that can truly fly?|Bat
+What animal has black and white stripes?|Zebra
+What animal is famous for changing color?|Chameleon
+Which animal sleeps standing up and says neigh?|Horse
+What sea creature has eight arms?|Octopus
+What is the largest species of shark?|Whale shark
+What animal is known for carrying its house on its back?|Snail;Turtle
+What black and white bear eats bamboo?|Giant panda;Panda
+What animal is the national symbol of Australia?|Kangaroo
+Which animal has the longest lifespan among land animals, often a giant reptile?|Tortoise;Giant tortoise
+What do caterpillars turn into?|Butterflies;Butterfly;Moths;Moth
+What is a male deer called?|Stag;Buck
+What is a female sheep called?|Ewe
+What is a baby frog called?|Tadpole
+What animal has a trunk?|Elephant
+How many hearts does an octopus have?|3;three
+What is the slowest mammal on Earth?|Sloth
+Which bird can fly backwards?|Hummingbird
+What is a group of fish called?|School;Shoal
+Which animal is known for laughing sounds?|Hyena
+What is the largest cat species?|Tiger
+Which mammal lays eggs and has a duck bill?|Platypus
+What animal produces wool?|Sheep
+What do pandas mainly eat?|Bamboo
+What is the national bird of the United States?|Bald eagle;Eagle
+`,
+"History": `
+Who was the first President of the United States?|George Washington;Washington
+In what year did World War II end?|1945
+In what year did World War I begin?|1914
+In what year did humans first land on the Moon?|1969
+Who was the first person to walk on the Moon?|Neil Armstrong;Armstrong
+In what year did the Titanic sink?|1912
+Who wrote the Declaration of Independence?|Thomas Jefferson;Jefferson
+Which ancient civilization built the pyramids of Giza?|Egyptians;Egypt;Ancient Egyptians
+Who was the first emperor of Rome?|Augustus;Caesar Augustus;Octavian
+In what year did Christopher Columbus reach the Americas?|1492
+Who was the 16th President of the United States?|Abraham Lincoln;Lincoln
+What wall fell in 1989?|Berlin Wall;Berlin
+Who was known as the Maid of Orleans?|Joan of Arc
+Which country gifted the Statue of Liberty to the US?|France
+Who was the British Prime Minister for most of World War II?|Winston Churchill;Churchill
+What ship carried the Pilgrims to America in 1620?|Mayflower;The Mayflower
+In what year did the United States declare independence?|1776
+Who painted the Mona Lisa?|Leonardo da Vinci;Da Vinci;Leonardo
+Which empire was ruled by Genghis Khan?|Mongol Empire;Mongol;Mongols
+What was the name of the first artificial satellite?|Sputnik;Sputnik 1
+Who invented the telephone?|Alexander Graham Bell;Graham Bell;Bell
+Who invented the light bulb, according to popular history?|Thomas Edison;Edison
+Who were the first to fly a powered airplane?|Wright Brothers;The Wright Brothers;Wrights
+Which queen ruled Britain for over 70 years?|Elizabeth II;Queen Elizabeth;Elizabeth
+What city was destroyed by Mount Vesuvius in 79 AD?|Pompeii
+Who was the Egyptian boy king whose tomb was found in 1922?|Tutankhamun;King Tut;Tut
+Who led the civil rights movement and gave the I Have a Dream speech?|Martin Luther King Jr;Martin Luther King;MLK
+What year did the Berlin Wall fall?|1989
+Who was the French emperor defeated at Waterloo?|Napoleon;Napoleon Bonaparte
+What ancient wonder was located in Alexandria?|Lighthouse;Lighthouse of Alexandria;Pharos
+`,
+"Food": `
+What fruit is known for keeping the doctor away?|Apple
+What is the main ingredient in guacamole?|Avocado
+What country is famous for inventing pizza?|Italy
+What is sushi traditionally wrapped in?|Seaweed;Nori
+What nut is used to make marzipan?|Almond;Almonds
+What is the main ingredient in hummus?|Chickpeas;Chickpea;Garbanzo beans
+Which fruit has its seeds on the outside?|Strawberry
+What is a dried grape called?|Raisin
+What is a dried plum called?|Prune
+What yellow fruit do monkeys famously love?|Banana
+What vegetable makes people cry when cut?|Onion
+What is the most popular spice in the world, made from dried peppercorns?|Black pepper;Pepper
+What type of pasta is shaped like little bow ties?|Farfalle
+What drink is made from fermented grapes?|Wine
+Which country is the origin of tacos?|Mexico
+What is tofu made from?|Soybeans;Soy;Soybean
+What grain is used to make popcorn?|Corn;Maize
+What is the main ingredient in a traditional omelette?|Eggs;Egg
+What is the hottest part of a chili pepper?|Seeds;Membrane;Pith
+What is the Japanese soup made from fermented soybean paste?|Miso;Miso soup
+What red fruit is often mistaken for a vegetable?|Tomato
+What is the green paste served with sushi?|Wasabi
+Which citrus fruit is used to make lemonade?|Lemon
+What dairy product is made by churning cream?|Butter
+What French bread is long and thin?|Baguette
+`,
+"Entertainment": `
+How many strings does a standard guitar have?|6;six
+How many keys are on a standard piano?|88;eighty eight
+What instrument has 47 strings and pedals, often played in orchestras?|Harp
+What is the name of the toy cowboy in Toy Story?|Woody
+What color is the cartoon sponge who lives in a pineapple under the sea?|Yellow
+What is the name of the wizard school in Harry Potter?|Hogwarts
+Who wrote Romeo and Juliet?|William Shakespeare;Shakespeare
+Who wrote the Harry Potter books?|J.K. Rowling;JK Rowling;Rowling
+What is the name of the lion in The Lion King?|Simba
+What kind of fish is Nemo?|Clownfish;Clown fish
+What is the name of the snowman in Frozen?|Olaf
+Which superhero is known as the Man of Steel?|Superman
+Which superhero is Bruce Wayne?|Batman
+Which superhero is Peter Parker?|Spider-Man;Spiderman
+What is the highest-grossing film franchise set in a galaxy far, far away?|Star Wars
+How many players are on a chess board at once?|2;two
+How many squares are on a chessboard?|64;sixty four
+What game piece can only move diagonally in chess?|Bishop
+In which game do you shout Checkmate?|Chess
+What is the name of the green ogre in a famous animated film?|Shrek
+What color is Pac-Man?|Yellow
+Which plumber is a famous video game mascot with a red cap?|Mario
+What block-building game features Creepers?|Minecraft
+Who is known as the King of Pop?|Michael Jackson
+Who is known as the King of Rock and Roll?|Elvis Presley;Elvis
+What musical note follows do, re, mi?|Fa
+How many members were in The Beatles?|4;four
+Who wrote the novel 1984?|George Orwell;Orwell
+What is the name of Sherlock Holmes's assistant?|Watson;Dr Watson;John Watson
+What fictional detective lives at 221B Baker Street?|Sherlock Holmes;Sherlock;Holmes
+`,
+"Sports": `
+How many players are on a soccer team on the field?|11;eleven
+How many players are on a basketball team on the court?|5;five
+How many points is a touchdown worth in American football?|6;six
+In which sport would you perform a slam dunk?|Basketball
+What sport is played at Wimbledon?|Tennis
+How many holes are on a standard golf course?|18;eighteen
+How often are the Summer Olympics held, in years?|4;four;every four years
+What country invented the sport of judo?|Japan
+In which sport do you use a shuttlecock?|Badminton
+What sport is known as the beautiful game?|Soccer;Football
+How many rings are on the Olympic flag?|5;five
+What is the term for three strikes in a row in bowling?|Turkey
+In what sport would you hit a home run?|Baseball
+How long is a marathon in miles, roughly?|26.2;26
+What sport uses a puck?|Hockey;Ice hockey
+In which sport can you score a hat trick, often with goals on ice?|Hockey;Ice hockey;Soccer
+What is the national sport of Canada in winter?|Hockey;Ice hockey
+What country has won the most FIFA World Cups?|Brazil
+In tennis, what is a score of zero called?|Love
+What color belt is the highest in karate?|Black;Black belt
+`,
+"Words & Language": `
+What is the opposite of hot?|Cold
+What is the plural of mouse?|Mice
+What is the plural of child?|Children
+What is the plural of goose?|Geese
+What is the past tense of run?|Ran
+What is the past tense of swim?|Swam
+What is a word that means the same as another word called?|Synonym
+What is a word that means the opposite of another word called?|Antonym
+How many letters are in the English alphabet?|26;twenty six
+What is the last letter of the Greek alphabet?|Omega
+What is the first letter of the Greek alphabet?|Alpha
+What is the most common vowel in English?|E
+What language is spoken in Brazil?|Portuguese
+What language has the most native speakers?|Mandarin;Mandarin Chinese;Chinese
+What is hello in Spanish?|Hola
+What is thank you in French?|Merci
+What is goodbye in Italian?|Ciao;Arrivederci
+What is yes in German?|Ja
+What is a word that reads the same forward and backward?|Palindrome
+What do you call a word formed from the first letters of other words, like NASA?|Acronym
+What punctuation mark ends a question?|Question mark
+How many sides does a hexagon have?|6;six
+How many sides does an octagon have?|8;eight
+How many sides does a pentagon have?|5;five
+What do you call a baby's word for father in English, starting with D?|Dad;Daddy
+`,
+"Math & Numbers": `
+What is the square root of 144?|12;twelve
+What is the square root of 81?|9;nine
+How many degrees are in a right angle?|90;ninety
+How many degrees are in a circle?|360
+How many degrees do the angles of a triangle add up to?|180
+What is the value of Pi to two decimal places?|3.14
+How many minutes are in an hour?|60;sixty
+How many seconds are in a minute?|60;sixty
+How many hours are in a day?|24;twenty four
+How many days are in a leap year?|366
+How many weeks are in a year?|52;fifty two
+What is 12 times 12?|144
+How many zeros are in one million?|6;six
+How many sides does a triangle have?|3;three
+What is the only even prime number?|2;two
+What is the Roman numeral for 10?|X
+What is the Roman numeral for 50?|L
+What is the Roman numeral for 100?|C
+What is a polygon with ten sides called?|Decagon
+How many centimeters are in a meter?|100;one hundred
+How many grams are in a kilogram?|1000;one thousand
+What do you call a triangle with all equal sides?|Equilateral;Equilateral triangle
+How many years are in a century?|100;one hundred
+How many years are in a decade?|10;ten
+How many months have 31 days?|7;seven
+`,
+"Tech": `
+What does CPU stand for?|Central Processing Unit
+What does RAM stand for?|Random Access Memory
+What does www stand for?|World Wide Web
+What company makes the iPhone?|Apple
+What company created Windows?|Microsoft
+What is the most popular search engine?|Google
+Who co-founded Microsoft with Paul Allen?|Bill Gates;Gates
+Who co-founded Apple with Steve Wozniak?|Steve Jobs;Jobs
+What does USB stand for?|Universal Serial Bus
+What language is used to structure web pages?|HTML
+What does AI stand for?|Artificial Intelligence
+What does PDF stand for?|Portable Document Format
+What symbol is used in email addresses?|@;At;At sign
+What is the name of the company that owns YouTube?|Google;Alphabet
+What does GPS stand for?|Global Positioning System
+What is 1 byte equal to in bits?|8;eight
+What does Wi-Fi let devices connect to without cables?|Internet;Network;The internet
+What key do you press to refresh a webpage on most computers?|F5
+What does LOL usually stand for?|Laugh Out Loud;Laughing Out Loud
+What is the binary number system based on?|2;two;0 and 1;zeros and ones
+`
+};
+
+/* ---------- Parse bank ---------- */
+const QUESTIONS = [];
+for (const [cat, text] of Object.entries(BANK)) {
+  text.trim().split("\n").forEach(line => {
+    const [q, a] = line.split("|");
+    if (q && a) QUESTIONS.push({ cat, q: q.trim(), answers: a.split(";").map(s => s.trim()) });
+  });
+}
+
+/* ---------- Procedural questions (makes Infinite truly infinite) ---------- */
+const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+function genMath() {
+  const t = rnd(0, 4);
+  let a, b, q, ans;
+  if (t === 0) { a = rnd(10, 99); b = rnd(10, 99); q = `What is ${a} + ${b}?`; ans = a + b; }
+  else if (t === 1) { a = rnd(30, 150); b = rnd(5, a); q = `What is ${a} − ${b}?`; ans = a - b; }
+  else if (t === 2) { a = rnd(2, 15); b = rnd(2, 12); q = `What is ${a} × ${b}?`; ans = a * b; }
+  else if (t === 3) { b = rnd(2, 12); ans = rnd(2, 12); a = b * ans; q = `What is ${a} ÷ ${b}?`; }
+  else { a = rnd(2, 20); q = `What is ${a} squared?`; ans = a * a; }
+  return { cat: "Quick Math", q, answers: [String(ans)], gen: true };
+}
+function genUnscramble() {
+  const words = ["planet","guitar","dragon","pirate","castle","rocket","jungle","wizard","garden","bridge","winter","summer","mirror","pencil","island","forest","monkey","cookie","purple","orange","silver","camera","window","shadow","thunder","volcano","diamond","penguin","giraffe","library","pyramid","blanket","dolphin","lantern","octopus","rainbow","teacher","journey","mystery","balloon"];
+  const w = words[rnd(0, words.length - 1)];
+  let s = w;
+  while (s === w) s = w.split("").sort(() => Math.random() - .5).join("");
+  return { cat: "Unscramble", q: `Unscramble this word: <b style="letter-spacing:4px">${s.toUpperCase()}</b>`, answers: [w], gen: true, strict: true };
+}
+const GENERATORS = { "Quick Math": genMath, "Unscramble": genUnscramble };
+
+/* ---------- Auto spelling correction ---------- */
+const NUM_WORDS = {zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,hundred:100};
+function normalize(s) {
+  s = String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  s = s.replace(/&/g, " and ").replace(/[^a-z0-9@.+\- ]/g, " ").replace(/[.\-]/g, " ");
+  s = s.replace(/\b(the|a|an|mount|mt|river|lake|ocean|sea|of)\b/g, " ");
+  // "twenty six" -> 26, "one hundred" -> 100
+  s = s.replace(/\b([a-z]+)(?:\s+([a-z]+))?\b/g, (m, w1, w2) => {
+    if (NUM_WORDS[w1] === undefined) return m;
+    let n = NUM_WORDS[w1];
+    if (w2 && NUM_WORDS[w2] !== undefined) {
+      if (w2 === "hundred") return String(n * 100);
+      if (n >= 20 && NUM_WORDS[w2] < 10) return String(n + NUM_WORDS[w2]);
+    }
+    return String(n) + (w2 ? " " + w2 : "");
+  });
+  s = s.replace(/(\d),(\d)/g, "$1$2");
+  return s.replace(/\s+/g, " ").trim();
+}
+function lev(a, b) {
+  if (a === b) return 0;
+  const m = a.length, n = b.length;
+  if (!m) return n; if (!n) return m;
+  const d = Array.from({ length: m + 1 }, (_, i) => { const r = new Array(n + 1).fill(0); r[0] = i; return r; });
+  for (let j = 0; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      // swapped neighbouring letters (teh -> the) count as one edit
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[m][n];
+}
+function allowedTypos(len) {
+  if (len <= 3) return 0;
+  if (len <= 5) return 1;
+  if (len <= 9) return 2;
+  return 3;
+}
+/** returns {ok, corrected, match} */
+function check(input, q) {
+  const guess = normalize(input);
+  if (!guess) return { ok: false };
+  let best = null;
+  for (const raw of q.answers) {
+    const ans = normalize(raw);
+    if (!ans) continue;
+    if (guess === ans) return { ok: true, corrected: false, match: q.answers[0] };
+    // numbers must match exactly
+    if (/^\d+(\.\d+)?$/.test(ans)) continue;
+    if (q.strict) continue;
+    // also accept last-name-only / spaceless variants
+    const g2 = guess.replace(/ /g, ""), a2 = ans.replace(/ /g, "");
+    if (g2 === a2) return { ok: true, corrected: false, match: q.answers[0] };
+    const d = Math.min(lev(guess, ans), lev(g2, a2));
+    if (d <= allowedTypos(a2.length) && (!best || d < best.d)) best = { d, raw };
+  }
+  if (best) return { ok: true, corrected: true, match: q.answers[0], typed: input.trim() };
+  // unscramble words: still allow 1 typo for long words
+  if (q.strict && q.gen) {
+    const ans = normalize(q.answers[0]);
+    if (ans.length >= 7 && lev(guess, ans) <= 1) return { ok: true, corrected: true, match: q.answers[0], typed: input.trim() };
+  }
+  return { ok: false };
+}
+
+/* ---------- State ---------- */
+const $ = id => document.getElementById(id);
+const ALL_CATS = [...Object.keys(BANK), ...Object.keys(GENERATORS)];
+let enabledCats = new Set(JSON.parse(localStorage.getItem("bb_cats") || "null") || ALL_CATS);
+let S = {};
+let deck = [];
+let timerId = null;
+
+function renderCats() {
+  $("cats").innerHTML = "";
+  ALL_CATS.forEach(c => {
+    const el = document.createElement("span");
+    el.className = "chip" + (enabledCats.has(c) ? " on" : "");
+    el.textContent = c;
+    el.onclick = () => {
+      if (enabledCats.has(c)) { if (enabledCats.size > 1) enabledCats.delete(c); }
+      else enabledCats.add(c);
+      localStorage.setItem("bb_cats", JSON.stringify([...enabledCats]));
+      renderCats();
+    };
+    $("cats").appendChild(el);
+  });
+  const b = JSON.parse(localStorage.getItem("bb_best") || "{}");
+  $("best").innerHTML = `${QUESTIONS.length} questions + endless generated ones · Best — Infinite: <b>${b.infinite || 0}</b> · Blitz: <b>${b.timed || 0}</b> · Classic: <b>${b.classic || 0}</b>`;
+}
+
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+function buildDeck() {
+  deck = shuffle(QUESTIONS.filter(q => enabledCats.has(q.cat)).slice());
+}
+function nextQuestion() {
+  const gens = Object.keys(GENERATORS).filter(c => enabledCats.has(c));
+  const hasBank = QUESTIONS.some(q => enabledCats.has(q.cat));
+  // ~1 in 6 questions is generated (or all, if only generator categories are on)
+  if (gens.length && (!hasBank || Math.random() < 1 / 6)) return GENERATORS[gens[rnd(0, gens.length - 1)]]();
+  if (!deck.length) buildDeck();           // reshuffle when exhausted -> infinite
+  let q = deck.pop();
+  if (S.lastQ && q.q === S.lastQ && deck.length) { deck.unshift(q); q = deck.pop(); }
+  return q;
+}
+
+function start(mode) {
+  S = { mode, score: 0, streak: 0, bestStreak: 0, lives: 3, answered: 0, correct: 0, time: 60, hintUsed: false, locked: false };
+  buildDeck();
+  $("menu").classList.add("hidden"); $("end").classList.add("hidden"); $("game").classList.remove("hidden");
+  $("timerWrap").classList.toggle("hidden", mode !== "timed");
+  clearInterval(timerId);
+  if (mode === "timed") {
+    const t0 = Date.now();
+    timerId = setInterval(() => {
+      S.time = Math.max(0, 60 - (Date.now() - t0) / 1000);
+      $("timer").style.width = (S.time / 60 * 100) + "%";
+      updateHud();
+      if (S.time <= 0) endGame();
+    }, 100);
+  }
+  ask();
+}
+
+function ask() {
+  S.q = nextQuestion(); S.lastQ = S.q.q; S.hintUsed = false; S.locked = false;
+  $("cat").textContent = S.q.cat;
+  $("question").innerHTML = S.q.q;
+  $("question").classList.remove("pop"); void $("question").offsetWidth; $("question").classList.add("pop");
+  $("answer").value = ""; $("answer").focus();
+  $("feedback").className = "feedback";
+  updateHud();
+}
+
+function updateHud() {
+  $("score").textContent = S.score;
+  $("streak").textContent = S.streak;
+  if (S.mode === "infinite") $("extraStat").innerHTML = `<span class="lives">${"❤️".repeat(S.lives)}${"🖤".repeat(3 - S.lives)}</span>`;
+  else if (S.mode === "timed") $("extraStat").innerHTML = `Time <b>${Math.ceil(S.time)}s</b>`;
+  else $("extraStat").innerHTML = `Q <b>${Math.min(S.answered + 1, 15)}/15</b>`;
+}
+
+function feedback(type, html) { const f = $("feedback"); f.className = "feedback " + type; f.innerHTML = html; }
+
+function submit(e) {
+  e && e.preventDefault();
+  if (S.locked) return;
+  const val = $("answer").value;
+  if (!val.trim()) return;
+  const r = check(val, S.q);
+  if (r.ok) {
+    S.streak++; S.correct++; S.bestStreak = Math.max(S.bestStreak, S.streak);
+    const pts = (S.hintUsed ? 50 : 100) + Math.min(S.streak - 1, 10) * 10;
+    S.score += pts;
+    feedback("good", `✅ Correct! <b>${r.match}</b> (+${pts})` + (r.corrected ? `<small>✏️ Auto-corrected "${escapeHtml(r.typed)}" → "${r.match}"</small>` : ""));
+    advance(r.corrected ? 1100 : 700);
+  } else {
+    wrong(`❌ Not quite. The answer was <b>${S.q.answers[0]}</b>`);
+  }
+}
+
+function wrong(msg) {
+  S.streak = 0;
+  if (S.mode === "infinite") S.lives--;
+  $("card").classList.remove("shake"); void $("card").offsetWidth; $("card").classList.add("shake");
+  feedback("bad", msg);
+  advance(1500);
+}
+
+function advance(delay) {
+  S.locked = true; S.answered++;
+  updateHud();
+  setTimeout(() => {
+    if (S.mode === "infinite" && S.lives <= 0) return endGame();
+    if (S.mode === "classic" && S.answered >= 15) return endGame();
+    if (S.mode === "timed" && S.time <= 0) return;
+    ask();
+  }, delay);
+}
+
+function hint() {
+  if (S.locked || S.hintUsed) return;
+  S.hintUsed = true;
+  const a = S.q.answers[0];
+  const shown = a.split("").map((ch, i) => (i === 0 || ch === " " || i % 3 === 0) ? ch : "_").join(" ");
+  feedback("info", `💡 Hint: <b style="letter-spacing:2px">${shown}</b> (${a.replace(/ /g, "").length} letters)`);
+  $("answer").focus();
+}
+
+function skip() {
+  if (S.locked) return;
+  wrong(`⏭️ Skipped. The answer was <b>${S.q.answers[0]}</b>`);
+}
+
+function endGame() {
+  clearInterval(timerId);
+  S.locked = true;
+  const best = JSON.parse(localStorage.getItem("bb_best") || "{}");
+  const isBest = S.score > (best[S.mode] || 0);
+  if (isBest) { best[S.mode] = S.score; localStorage.setItem("bb_best", JSON.stringify(best)); }
+  $("game").classList.add("hidden"); $("end").classList.remove("hidden");
+  $("endTitle").textContent = S.mode === "timed" ? "Time's Up!" : S.mode === "classic" ? "Round Complete" : "Game Over";
+  $("endScore").textContent = S.score;
+  $("endInfo").innerHTML = `${S.correct} correct out of ${S.answered} · Best streak: ${S.bestStreak}` + (isBest ? `<br>🏆 <b>New high score!</b>` : "");
+}
+
+function escapeHtml(s) { return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+/* ---------- Wire up ---------- */
+document.querySelectorAll(".mode").forEach(b => b.onclick = () => start(b.dataset.mode));
+$("form").onsubmit = submit;
+$("hintBtn").onclick = hint;
+$("skipBtn").onclick = skip;
+$("quit").onclick = () => { clearInterval(timerId); S.locked = true; $("game").classList.add("hidden"); $("menu").classList.remove("hidden"); renderCats(); };
+$("again").onclick = () => start(S.mode);
+$("menuBtn").onclick = () => { $("end").classList.add("hidden"); $("menu").classList.remove("hidden"); renderCats(); };
+document.addEventListener("keydown", e => {
+  if ($("game").classList.contains("hidden")) return;
+  if (e.key === "Tab") { e.preventDefault(); hint(); }
+  if (e.key === "Escape") skip();
+});
+renderCats();
+</script>
+</body>
+</html>
